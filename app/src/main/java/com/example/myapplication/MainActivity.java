@@ -14,6 +14,18 @@ import androidx.annotation.NonNull;
 import com.google.android.gms.tasks.OnFailureListener;
 import com.google.android.gms.tasks.OnSuccessListener;
 import com.google.firebase.database.DatabaseReference;
+import android.Manifest;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.widget.Toast;
+import androidx.core.app.ActivityCompat;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
 
 
 public class MainActivity extends AppCompatActivity {
@@ -25,6 +37,9 @@ public class MainActivity extends AppCompatActivity {
     public static final String KEY_ROLE = "role";
     public static final String KEY_PHONE = "phone";
     public static final String KEY_WEBSITE = "website";
+    public  static final String CHANNEL_ID   = "cards_channel";   // מזהה הערוץ. פנימי, המשתמש לא רואה אותו
+    private static final int    NOTIF_ID     = 201;               // מזהה ההתראה. אותו מספר = אותה התראה
+    private static final int    PERM_REQUEST = 1001;              // מזהה בקשת ההרשאה
 
 
     @Override
@@ -59,6 +74,10 @@ public class MainActivity extends AppCompatActivity {
                 saveCard();          // כל העבודה עברה למתודה אחת
             }
         });
+
+        // שתי שורות חדשות, בסוף המתודה
+        createNotificationChannel();     // שלב 1: הערוץ נוצר
+        askNotificationPermission();     // שלב 2: הדיאלוג קופץ
     }
 
     private void saveCard() {
@@ -73,9 +92,20 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        Toast.makeText(this,
-                "Firebase configured: " + FirebaseConfig.isConfigured(),
-                Toast.LENGTH_LONG).show();
+        if (role.isEmpty()) {
+            Toast.makeText(this, "חובה למלא תפקיד", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (phone.isEmpty()) {
+            Toast.makeText(this, "חובה למלא מספר טלפון", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (site.isEmpty()) {
+            Toast.makeText(this, "חובה למלא אתר אינטרנט", Toast.LENGTH_SHORT).show();
+            return;
+        }
 
         if (!FirebaseConfig.isConfigured()) {
             Toast.makeText(this, "חסרים ערכים ב-FirebaseConfig.java", Toast.LENGTH_LONG).show();
@@ -84,9 +114,6 @@ public class MainActivity extends AppCompatActivity {
 
         final Card card = new Card(name, role, phone, site);
         DatabaseReference ref = CardsDb.cards(this);
-        Toast.makeText(this,
-                "Firebase reference: " + ref,
-                Toast.LENGTH_LONG).show();
         if (editKey == null) {
 
             String key = ref.push().getKey();
@@ -103,6 +130,8 @@ public class MainActivity extends AppCompatActivity {
 
                     Toast.makeText(MainActivity.this, "נשמר בענן", Toast.LENGTH_SHORT).show();
                     clearForm();
+                    notifyCardSaved(card);
+
                     openCard(card);
                 }
                      })
@@ -115,23 +144,18 @@ public class MainActivity extends AppCompatActivity {
             });
         }
         else {
-            // ===== עדכון (Update) =====
             ref.child(editKey).setValue(card)
                     .addOnSuccessListener(new OnSuccessListener<Void>() {
                         @Override
                         public void onSuccess(Void unused) {
-                            Toast.makeText(MainActivity.this,
-                                    "הכרטיס עודכן", Toast.LENGTH_SHORT).show();
-
+                            Toast.makeText(MainActivity.this, "הכרטיס עודכן", Toast.LENGTH_SHORT).show();
                             finish();
                         }
                     })
                     .addOnFailureListener(new OnFailureListener() {
                         @Override
                         public void onFailure(@NonNull Exception e) {
-                            Toast.makeText(MainActivity.this,
-                                    "העדכון נכשל: " + e.getMessage(),
-                                    Toast.LENGTH_LONG).show();
+                            Toast.makeText(MainActivity.this, "העדכון נכשל: " + e.getMessage(), Toast.LENGTH_LONG).show();
                         }
                     });
         }
@@ -148,6 +172,62 @@ public class MainActivity extends AppCompatActivity {
         startActivity(intent);
     }
 
+    // שלב 1: יוצרת את ערוץ ההתראות. קוראים לה פעם אחת, בפתיחת האפליקציה
+    private void createNotificationChannel() {
+        // ערוצים קיימים רק מאנדרואיד 8. במכשיר ישן יותר אין מה ליצור
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+           NotificationChannel channel = new NotificationChannel(CHANNEL_ID,"כרטיסים חדשים", NotificationManager.IMPORTANCE_DEFAULT);
+            getSystemService(NotificationManager.class).createNotificationChannel(channel);
+        }
+    }
+
+    // שלב 2: מבקשת מהמשתמש רשות להציג התראות. קוראים לה בפתיחת האפליקציה
+    private void askNotificationPermission() {
+        // ההרשאה קיימת רק מאנדרואיד 13. במכשיר ישן יותר אין מה לבקש
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+
+           int num = ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS);
+           if(num != PackageManager.PERMISSION_GRANTED){
+                ActivityCompat.requestPermissions(this,new String[]{Manifest.permission.POST_NOTIFICATIONS},PERM_REQUEST);
+           }
+
+        }
+    }
+
+    // שלב 3: שולחת התראה על כרטיס שנשמר זה עתה בענן
+    private void notifyCardSaved(Card card) {
+        // לאן מגיעים כשלוחצים על ההתראה: מסך הכרטיס
+        Intent intent = new Intent(this, CardActivity.class);
+        intent.putExtra("key", card.getKey());
+        intent.putExtra(KEY_NAME, card.getName());
+        intent.putExtra(KEY_ROLE, card.getRole());
+        intent.putExtra(KEY_PHONE, card.getPhone());
+        intent.putExtra(KEY_WEBSITE, card.getSite());
+
+        // מסך הכרטיס ייפתח לבדו, בלי מסכים ישנים מתחתיו
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+
+       PendingIntent pi = PendingIntent.getActivity(this,0,intent,PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        NotificationCompat.Builder builder =
+                new NotificationCompat.Builder(this, CHANNEL_ID)
+
+                        .setSmallIcon(android.R.drawable.ic_dialog_email)
+                        .setContentTitle("הכרטיס נשמר בענן")
+                        .setContentText("הכרטיס של " + card.getName())
+                        .setContentIntent(pi)
+                        .setAutoCancel(true);       // ההתראה נעלמת אחרי שלוחצים עליה
+
+        // בלי הרשאה ההתראה לא תוצג, ובלי שום שגיאה. לכן בודקים ומודיעים בעצמנו
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "אין הרשאה להצגת התראות", Toast.LENGTH_LONG).show();
+            return;
+        }
+        NotificationManagerCompat nm = NotificationManagerCompat.from(this);
+        nm.notify(NOTIF_ID, builder.build());
+    }
+
     // מרוקן את ארבעת השדות, כדי שאפשר יהיה להקליד מיד כרטיס חדש
     private void clearForm() {
         etname.setText("");
@@ -156,7 +236,6 @@ public class MainActivity extends AppCompatActivity {
         etwebsite.setText("");
         etname.requestFocus();
     }
-
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {

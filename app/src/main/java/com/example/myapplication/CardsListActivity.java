@@ -43,11 +43,6 @@ public class CardsListActivity extends AppCompatActivity {
         lvCards = findViewById(R.id.lvCards);
         tvCount = findViewById(R.id.tvCount);
 
-        if (cards.isEmpty()) {
-            tvCount.setText("אין עדיין כרטיסים. צרו את הראשון!");
-        } else {
-            tvCount.setText("מספר הכרטיסים: " + cards.size());
-        }
 
         // ➕ כרטיס חדש: סוגרים את הרשימה וחוזרים לטופס (הוא מתחת לרשימה, והוא כבר ריק)
         Button btnAdd = findViewById(R.id.btnAdd);
@@ -85,16 +80,19 @@ public class CardsListActivity extends AppCompatActivity {
                         cards.add(card);
                     }
                 }
+                if (cards.isEmpty()) {
+                    tvCount.setText("אין עדיין כרטיסים. צרו את הראשון!");
+                } else {
+                    tvCount.setText("מספר הכרטיסים: " + cards.size());
+                }
 
                 // TODO 6: עדכון המתאם ומספר הכרטיסים
                 adapter.notifyDataSetChanged();
-                tvCount.setText("מספר הכרטיסים: " + cards.size());
             }
 
             @Override
             public void onCancelled(@NonNull DatabaseError error) {
-                Toast.makeText(CardsListActivity.this,
-                        "הקריאה נכשלה: " + error.getMessage(), Toast.LENGTH_LONG).show();
+                Toast.makeText(CardsListActivity.this, "הקריאה נכשלה: " + error.getMessage(), Toast.LENGTH_LONG).show();
             }
         };
 
