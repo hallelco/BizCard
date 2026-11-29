@@ -82,6 +82,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void saveCard() {
 
+        Intent intent = new Intent(this,CardsListActivity.class);
         String name  = etname.getText().toString().trim();
         String role   = etrole.getText().toString().trim();
         String phone = etphone.getText().toString().trim();
@@ -100,6 +101,9 @@ public class MainActivity extends AppCompatActivity {
         if (phone.isEmpty()) {
             Toast.makeText(this, "חובה למלא מספר טלפון", Toast.LENGTH_SHORT).show();
             return;
+        }
+        if(phone.length() <9){
+            Toast.makeText(this,"חובה להזין מספר טלפון באורך מלא וחוקי" , Toast.LENGTH_SHORT).show();
         }
 
         if (site.isEmpty()) {
@@ -131,7 +135,6 @@ public class MainActivity extends AppCompatActivity {
                     Toast.makeText(MainActivity.this, "נשמר בענן", Toast.LENGTH_SHORT).show();
                     clearForm();
                     notifyCardSaved(card);
-
                     openCard(card);
                 }
                      })
@@ -144,12 +147,13 @@ public class MainActivity extends AppCompatActivity {
             });
         }
         else {
+            card.setKey(editKey);
             ref.child(editKey).setValue(card)
                     .addOnSuccessListener(new OnSuccessListener<Void>() {
                         @Override
                         public void onSuccess(Void unused) {
                             Toast.makeText(MainActivity.this, "הכרטיס עודכן", Toast.LENGTH_SHORT).show();
-                            finish();
+                            startActivity(intent);
                         }
                     })
                     .addOnFailureListener(new OnFailureListener() {
@@ -246,7 +250,10 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == R.id.action_clear) {
-            if(etname.getText().equals("") && etrole.getText().equals("") && etphone.getText().equals("") && etwebsite.getText().equals("")){
+            if(etname.getText().toString().trim().isEmpty() &&
+                    etrole.getText().toString().trim().isEmpty() &&
+                    etphone.getText().toString().trim().isEmpty() &&
+                    etwebsite.getText().toString().trim().isEmpty()){
                 Toast.makeText(this, "הטופס כבק ריק", Toast.LENGTH_SHORT).show();
             }
             else{

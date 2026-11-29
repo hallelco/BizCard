@@ -63,7 +63,6 @@ public class CardsListActivity extends AppCompatActivity {
 
         ref = CardsDb.cards(this);
 
-        // ===== קריאה (Read) =====
         listener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
@@ -143,8 +142,7 @@ public class CardsListActivity extends AppCompatActivity {
                                 .addOnSuccessListener(new OnSuccessListener<Void>() {
                                     @Override
                                     public void onSuccess(Void unused) {
-                                        Toast.makeText(CardsListActivity.this,
-                                                "נמחק", Toast.LENGTH_SHORT).show();
+                                        Toast.makeText(CardsListActivity.this, "נמחק", Toast.LENGTH_SHORT).show();
                                     }
                                 });
                     }
@@ -152,7 +150,6 @@ public class CardsListActivity extends AppCompatActivity {
                 .setNegativeButton("ביטול", null)
                 .show();
     }
-
 
     @Override
     protected void onDestroy() {
